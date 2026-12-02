@@ -2,66 +2,22 @@ plugins {
     id 'java'
 }
 
-java {
-    toolchain.languageVersion = JavaLanguageVersion.of(25)
-}
-
-subprojects {
+allprojects {
     apply plugin: 'java'
 
-    tasks.register('copyPluginYml', Copy) {
-        from "$projectDir/src/main/resources/plugin.yml"
-        into "$buildDir/resources/main"
-    }
-
-    jar {
-        from rootProject.sourceSets.main.output
-    }
-
-    def targetJavaVersion = 25
-    java {
-        def javaVersion = JavaVersion.toVersion(targetJavaVersion)
-        sourceCompatibility = targetJavaVersion
-        targetCompatibility = targetJavaVersion
-        if (JavaVersion.current() < javaVersion) {
-            toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
-        }
-    }
-
-    tasks.withType(JavaCompile).configureEach {
-        if (targetJavaVersion >= 10 || JavaVersion.current().isJava10Compatible()) {
-            options.release.set(targetJavaVersion)
-        }
-    }
-
-    processResources {
-        processResources {
-            filesMatching('plugin.yml') {
-                expand(version: rootProject.version) // Utilisation correcte
-            }
-        }
-    }
-}
-
-allprojects {
     group = 'org.leralix'
     version = '0.16.3'
 
+    java {
+        toolchain.languageVersion = JavaLanguageVersion.of(25)
+    }
+
     repositories {
         mavenCentral()
-        mavenLocal()
         maven {
             name = "spigotmc-repo"
             url = "https://hub.spigotmc.org/nexus/content/repositories/snapshots/"
         }
-        maven {
-            name = "sonatype"
-            url = "https://oss.sonatype.org/content/groups/public/"
-        }
-
-
-        maven { url = 'https://oss.sonatype.org/content/repositories/snapshots' }
-        maven { url = 'https://oss.sonatype.org/content/repositories/central' }
     }
 
     dependencies {
@@ -69,16 +25,32 @@ allprojects {
         compileOnly "io.github.leralix:sphere-lib:0.6.1"
         compileOnly "io.github.leralix:tan-api:0.7.0"
 
-        testImplementation 'io.github.leralix:tan-api:0.7.0'
-        testImplementation 'io.github.leralix:sphere-lib:0.6.1'
-        testImplementation 'org.spigotmc:spigot-api:1.20.2-R0.1-SNAPSHOT'
-        testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.0'
-        testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.0'
+        // compileOnly dependencies are also added to the test classpath, see below
+        testImplementation platform('org.junit:junit-bom:5.10.0')
+        testImplementation 'org.junit.jupiter:junit-jupiter'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
         testImplementation 'org.mockito:mockito-core:5.7.0'
         testImplementation 'org.mockito:mockito-junit-jupiter:5.7.0'
     }
 
+    configurations {
+        testImplementation.extendsFrom compileOnly
+    }
+
     test {
         useJUnitPlatform()
+    }
+}
+
+subprojects {
+    // Each map plugin jar embeds the common code of the root project
+    jar {
+        from rootProject.sourceSets.main.output
+    }
+
+    processResources {
+        filesMatching('plugin.yml') {
+            expand(version: rootProject.version)
+        }
     }
 }
